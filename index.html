@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>NBA Hoop Master: Mobile</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Russo+One&family=Teko:wght@500;700&family=Rajdhani:wght@600;700&family=Oswald:wght@400;700&display=swap');
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #05080a;
+            font-family: 'Rajdhani', sans-serif;
+            touch-action: none; /* Critical for mobile dragging */
+            user-select: none;
+            -webkit-user-select: none;
+            color: #fff;
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            display: flex; flex-direction: column; z-index: 10;
+        }
+
+        /* --- TOP BAR --- */
+        .top-bar {
+            position: absolute; top: 0; left: 0; width: 100%;
+            padding: 2vmin;
+            display: flex; justify-content: space-between; align-items: flex-start;
+            box-sizing: border-box; pointer-events: none;
+            z-index: 20;
+        }
+
+        .tv-logo {
+            display: flex; align-items: center; gap: 8px;
+            font-family: 'Russo One', sans-serif; font-size: 4vmin;
+            color: #fff; opacity: 0.9; text-transform: uppercase;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.8); pointer-events: auto;
+        }
+        .tv-icon {
+            background: #fff; color: #000; 
+            padding: 0.5vmin 1.5vmin; border-radius: 2px; font-size: 2.5vmin;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.2);
+            letter-spacing: 1px;
+        }
+
+        .reset-btn {
+            background: rgba(255, 59, 59, 0.2);
+            border: 1px solid rgba(255, 59, 59, 0.5);
+            color: #ffcccc;
+            font-family: 'Oswald'; font-size: 3vmin; font-weight: 700;
+            padding: 1vmin 3vmin; border-radius: 4px;
+            cursor: pointer; pointer-events: auto;
+            text-transform: uppercase; letter-spacing: 1px;
+            transition: 0.2s; backdrop-filter: blur(4px);
+        }
+
+        /* --- BROADCAST SCOREBUG (Responsive) --- */
+        .broadcast-wrapper {
+            position: absolute; bottom: 6vmin; left: 50%; transform: translateX(-50%);
+            width: 95%; max-width: 800px;
+            display: flex; flex-direction: column; align-items: center;
+            pointer-events: none;
+        }
+
+        .round-pill {
+            background: #ffd700;
+            color: #000; font-family: 'Oswald'; font-weight: 700; font-size: 3vmin;
+            padding: 0.5vmin 4vmin; border-radius: 4px 4px 0 0;
+            text-transform: uppercase; letter-spacing: 1.5px;
+            box-shadow: 0 -4px 15px rgba(0,0,0,0.5);
+            z-index: 0; margin-bottom: -1px;
+            clip-path: polygon(10% 0, 90% 0, 100% 100%, 0 100%);
+            white-space: nowrap;
+        }
+
+        .scorebug-main {
+            display: flex; width: 100%; height: 12vmin; max-height: 90px;
+            background: linear-gradient(180deg, #041E42, #000000);
+            border-top: 1px solid rgba(255,255,255,0.2);
+            border-bottom: 4px solid #ffd700;
+            border-radius: 6px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.95);
+            overflow: hidden; z-index: 1;
+            align-items: stretch;
+        }
+
+        /* Team Panels */
+        .team-panel {
+            flex: 1; display: flex; align-items: center; padding: 0 2vmin;
+            position: relative;
+        }
+        .team-panel.left { 
+            background: linear-gradient(90deg, rgba(255,255,255,0.05), transparent);
+            border-right: 1px solid rgba(255,255,255,0.1); 
+            justify-content: flex-start; 
+        }
+        .team-panel.right { 
+            background: linear-gradient(-90deg, rgba(255,255,255,0.05), transparent);
+            border-left: 1px solid rgba(255,255,255,0.1); 
+            justify-content: flex-end; 
+        }
+
+        .team-logo {
+            font-family: 'Russo One'; font-size: 6vmin; color: #fff;
+            text-shadow: 0 4px 10px rgba(0,0,0,0.8);
+            background: linear-gradient(to bottom, #fff, #ccc);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .team-score {
+            font-family: 'Teko'; font-size: 8vmin; font-weight: 500;
+            color: #fff; margin: 0 2vmin;
+            text-shadow: 0 0 20px rgba(255,255,255,0.1);
+            min-width: 60px; text-align: center;
+        }
+        .team-score.highlight { color: #ffd700; text-shadow: 0 0 30px rgba(255, 215, 0, 0.5); font-weight: 700; }
+
+        /* Center Clock */
+        .clock-panel {
+            width: 20%; display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            background: #fff; color: #000; position: relative;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.1);
+        }
+        .clock-val { font-family: 'Teko'; font-size: 7vmin; font-weight: 700; line-height: 0.85; color: #000; }
+        .clock-val.danger { color: #ff0000; animation: pulseClock 0.5s infinite; }
+        @keyframes pulseClock { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+        
+        .clock-label { font-family: 'Oswald'; font-weight: 700; font-size: 1.5vmin; letter-spacing: 1px; color: #555; margin-top: 2px; }
+
+        /* Integrated Stats */
+        .stats-panel-integrated {
+            display: flex; flex-direction: column; justify-content: center;
+            padding: 0 2vmin; border-left: 1px solid rgba(255,255,255,0.1);
+            background: rgba(0,0,0,0.3); min-width: 15%;
+        }
+        .stat-mini-row {
+            display: flex; justify-content: space-between;
+            font-size: 2vmin; color: #999; font-weight: 600; text-transform: uppercase; letter-spacing: 1px;
+            font-family: 'Oswald'; margin: 2px 0;
+        }
+        .stat-mini-val { color: #fff; font-weight: 700; font-size: 2.5vmin; font-family: 'Teko'; margin-left: 5px;}
+        .stat-mini-val.gold { color: #ffd700; text-shadow: 0 0 10px rgba(255,215,0,0.3); }
+
+        /* Combo Badge */
+        .combo-badge {
+            position: absolute; top: -20vmin; left: 50%; transform: translateX(-50%) scale(0.8);
+            background: linear-gradient(135deg, #ff0055, #ff4400);
+            color: #fff; padding: 1vmin 5vmin; border-radius: 4px;
+            font-family: 'Russo One'; font-size: 4vmin; text-transform: uppercase; letter-spacing: 1px;
+            box-shadow: 0 0 40px rgba(255, 0, 85, 0.6); border: 1px solid rgba(255,255,255,0.4);
+            opacity: 0; transition: 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            pointer-events: none; z-index: 20;
+            white-space: nowrap;
+        }
+        .combo-badge.show { opacity: 1; transform: translateX(-50%) scale(1); }
+
+        /* Ball Rack (Moved Up) */
+        .rack-ui {
+            position: absolute; top: -10vmin; left: 50%; transform: translateX(-50%);
+            display: flex; gap: 1.5vmin; padding: 1.5vmin 4vmin;
+            background: rgba(10, 15, 25, 0.8); border-radius: 100px;
+            backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.15);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+            pointer-events: none;
+        }
+        .ui-ball {
+            width: 2.5vmin; height: 2.5vmin; border-radius: 50%;
+            background: #e67e22; box-shadow: inset -2px -2px 4px rgba(0,0,0,0.5);
+            transition: 0.4s; opacity: 0.3; transform: scale(0.9);
+        }
+        .ui-ball.ready { opacity: 1; transform: scale(1.3); border: 2px solid #fff; }
+        .ui-ball.money { background: linear-gradient(135deg, #fff, #e74c3c, #3498db); }
+        .ui-ball.used { opacity: 0; transform: translateY(-15px) scale(0); }
+
+        /* Feedback Popups */
+        .feedback-text {
+            position: absolute; top: 25%; width: 100%; text-align: center;
+            font-family: 'Teko'; font-size: 15vmin; font-weight: 700; font-style: italic;
+            color: #fff; text-transform: uppercase;
+            text-shadow: 0 10px 40px rgba(0,0,0,0.8);
+            opacity: 0; transform: translateY(40px) skewX(-10deg);
+            transition: 0.3s cubic-bezier(0.2, 1.5, 0.6, 1);
+            pointer-events: none; z-index: 20;
+        }
+        .feedback-text.pop { opacity: 1; transform: translateY(0) skewX(-10deg); }
+
+        /* AI Ticker */
+        .ai-ticker {
+            position: absolute; bottom: 0; left: 0; width: 100%; height: 5vmin; min-height: 30px;
+            background: #0a0a0a; border-top: 1px solid #333;
+            display: flex; align-items: center; overflow: hidden; z-index: 50;
+        }
+        .ai-label {
+            background: #0051ff; color: #fff;
+            font-family: 'Oswald'; font-weight: 700; font-size: 2vmin; padding: 0 3vmin; height: 100%;
+            display: flex; align-items: center; letter-spacing: 1px; box-shadow: 5px 0 20px rgba(0,0,0,0.5); z-index: 2;
+        }
+        .ai-content {
+            font-family: 'Rajdhani'; font-weight: 600; font-size: 2.5vmin; color: #eee;
+            padding-left: 20px; text-transform: uppercase; letter-spacing: 1px;
+            white-space: nowrap; animation: tickerMove 20s linear infinite;
+        }
+        @keyframes tickerMove { 0% { transform: translateX(100px); opacity: 0; } 5% { opacity: 1; } 100% { transform: translateX(-800px); } }
+
+        /* Screens */
+        .screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at center, #1a202c 0%, #000000 100%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            pointer-events: auto; transition: opacity 0.5s; z-index: 50;
+            backdrop-filter: blur(20px);
+            padding: 20px; box-sizing: border-box;
+        }
+        .screen.hidden { opacity: 0; pointer-events: none; }
+
+        h1 {
+            font-family: 'Russo One'; font-size: 12vmin; color: #fff; margin: 0;
+            text-transform: uppercase; line-height: 0.9; letter-spacing: 2px;
+            text-shadow: 0 10px 60px rgba(0, 81, 255, 0.8);
+            position: relative; text-align: center;
+        }
+        .subtitle {
+            font-family: 'Rajdhani'; color: #ffd700; font-size: 4vmin; letter-spacing: 8px;
+            text-transform: uppercase; font-weight: 700; margin-bottom: 5vmin;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.4); text-align: center;
+        }
+
+        .team-grid { 
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 3vmin; margin-bottom: 5vmin;
+            width: 90%; max-width: 800px;
+        }
+        .team-card {
+            background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 12px; padding: 2vmin; text-align: center;
+            cursor: pointer; transition: 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+            display: flex; flex-direction: column; align-items: center;
+        }
+        .team-card:hover { transform: translateY(-5px); border-color: #ffd700; background: rgba(255,215,0,0.05); }
+        .team-card.selected { 
+            border-color: #ffd700; background: linear-gradient(135deg, rgba(255,215,0,0.15), transparent);
+            box-shadow: 0 0 40px rgba(255,215,0,0.2); transform: scale(1.05);
+        }
+        
+        .team-swatch {
+            width: 8vmin; height: 8vmin; border-radius: 50%; margin-bottom: 1.5vmin;
+            display: flex; align-items: center; justify-content: center;
+            font-family: 'Oswald'; font-weight: 700; font-size: 3vmin; color: #fff;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.5); border: 2px solid rgba(255,255,255,0.1);
+        }
+
+        .btn-play {
+            background: #fff; color: #000; border: none;
+            padding: 2vmin 8vmin; font-family: 'Russo One'; font-size: 4vmin;
+            text-transform: uppercase; cursor: pointer; border-radius: 4px;
+            letter-spacing: 2px; transition: 0.3s; position: relative; overflow: hidden;
+            box-shadow: 0 10px 40px rgba(255,255,255,0.2);
+        }
+        .btn-play:hover { 
+            background: #ffd700; transform: translateY(-2px); 
+            box-shadow: 0 20px 60px rgba(255, 215, 0, 0.3); 
+        }
+
+        /* Mobile Layout Adjustments */
+        @media (max-width: 600px) {
+            .team-grid { grid-template-columns: repeat(2, 1fr); }
+            .broadcast-wrapper { width: 98%; bottom: 40px; }
+            .scorebug-main { height: 65px; }
+            .team-logo { font-size: 24px; }
+            .team-score { font-size: 40px; margin: 0 5px; }
+            .clock-val { font-size: 36px; }
+            .rack-ui { top: -45px; padding: 8px 20px; }
+            .ui-ball { width: 12px; height: 12px; }
+            .reset-btn { top: 15px; right: 15px; bottom: auto; font-size: 10px; padding: 5px 15px; }
+            .tv-logo { font-size: 18px; top: 15px; left: 15px; }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="ui-layer">
+        <!-- Top Bar -->
+        <div class="top-bar">
+            <div class="tv-logo"><div class="tv-icon">LIVE</div> NB HOOP</div>
+            <div class="reset-btn" onclick="Game.resetSeason()">RESTART</div>
+        </div>
+        
+        <!-- HUD -->
+        <div id="hud" class="hidden">
+            <div class="feedback-text" id="shot-grade">PERFECT!</div>
+            <div class="combo-badge" id="combo-badge">HEATING UP</div>
+
+            <div class="broadcast-wrapper">
+                <div class="round-pill" id="round-name">QUARTER-FINALS</div>
+                
+                <!-- Ball Rack -->
+                <div class="rack-ui" id="ball-rack"></div>
+
+                <div class="scorebug-main">
+                    <!-- Player -->
+                    <div class="team-panel left">
+                        <div class="team-logo" id="hud-p-team">LAL</div>
+                        <div class="team-score highlight" id="hud-p-score">00</div>
+                    </div>
+
+                    <!-- Clock -->
+                    <div class="clock-panel">
+                        <div class="clock-val" id="shot-clock">10</div>
+                        <div class="clock-label">SHOT CLOCK</div>
+                    </div>
+
+                    <!-- Opponent -->
+                    <div class="team-panel right">
+                        <div class="team-score" id="hud-o-score">10</div>
+                        <div class="team-logo" id="hud-o-team">BOS</div>
+                    </div>
+
+                    <!-- Stats (Integrated) -->
+                    <div class="stats-panel-integrated">
+                        <div class="stat-mini-row"><span>TARGET</span> <span class="stat-mini-val gold" id="hud-target">15</span></div>
+                        <div class="stat-mini-row"><span>SHOTS</span> <span class="stat-mini-val" id="hud-shots">15</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AI Ticker -->
+            <div class="ai-ticker">
+                <div class="ai-label">ANALYSIS</div>
+                <div class="ai-content" id="ai-text">WAITING FOR TIP OFF...</div>
+            </div>
+        </div>
+
+        <!-- Menu -->
+        <div id="menu-screen" class="screen">
+            <h1>HOOP MASTER</h1>
+            <div class="subtitle">Dynasty Edition v4.0</div>
+            <div class="team-grid" id="team-grid"></div>
+            <button class="btn-play" onclick="Game.start()">TIP OFF</button>
+        </div>
+
+        <!-- Summary -->
+        <div id="summary-screen" class="screen hidden">
+            <div style="color:#ffd700; font-family:'Russo One'; font-size:4vmin; margin-bottom:15px; letter-spacing:2px; opacity:0.8;" id="summary-round">ROUND 1</div>
+            <h1 style="color: #fff; margin-bottom: 10px;" id="summary-title">VICTORY</h1>
+            <p style="color:#aaa; font-size: 3vmin; margin-bottom: 40px; text-transform: uppercase; letter-spacing: 4px;" id="summary-msg">ADVANCE TO NEXT ROUND</p>
+            <div id="ai-summary" style="color:#00f3ff; font-family:'Rajdhani'; font-size:3vmin; margin-bottom:30px; max-width:80%; text-align:center; text-transform: uppercase; letter-spacing: 1px;"></div>
+            <button class="btn-play" id="summary-btn" onclick="Game.nextRound()">NEXT MATCH</button>
+        </div>
+    </div>
+
+    <script>
+        // --- CONFIGURATION ---
+        const apiKey = ""; 
+
+        const TEAMS = [
+            { id: 'lal', abbr: 'LAL', c: ['#552583', '#FDB927', '#fff'], name: "LAKERS" },
+            { id: 'gsw', abbr: 'GSW', c: ['#1D428A', '#FFC72C', '#fff'], name: "WARRIORS" },
+            { id: 'bos', abbr: 'BOS', c: ['#007A33', '#BA9653', '#fff'], name: "CELTICS" },
+            { id: 'mia', abbr: 'MIA', c: ['#98002E', '#F9A01B', '#000'], name: "HEAT" },
+            { id: 'chi', abbr: 'CHI', c: ['#CE1141', '#000000', '#fff'], name: "BULLS" },
+            { id: 'nyk', abbr: 'NYK', c: ['#006BB6', '#F58426', '#fff'], name: "KNICKS" }
+        ];
+
+        // PRO DIFFICULTY
+        const ROUNDS = [
+            { name: "QUARTER-FINALS", tgt: 8, balls: 10, wind: 0, move: 0, def: false },
+            { name: "SEMI-FINALS", tgt: 12, balls: 13, wind: 1.8, move: 0, def: true, defSpd: 1.2 },
+            { name: "CONF. FINALS", tgt: 16, balls: 15, wind: 2.5, move: 0.8, def: false },
+            { name: "NBA FINALS", tgt: 20, balls: 18, wind: 3.5, move: 1.5, def: true, defSpd: 1.8, shiftWind: true }
+        ];
+
+        // Fallback commentary
+        const CANNED_COMM = {
+            start: ["It's a packed house tonight!", "Welcome to the playoffs!", "The atmosphere is electric!"],
+            score: ["Splash!", "Money!", "Right down Broadway!", "Automatic!", "Pure skill!"],
+            miss: ["Way off!", "Clank!", "Short!", "Airball!"],
+            win: ["What a performance!", "Moving on to the next round!", "They are unstoppable!"]
+        };
+
+        const GRAVITY = 2100; 
+        const DRAG_POWER = 6.0; // Increased for mobile reach
+        const MAX_DRAG_DIST = 300;
+        const RIM_Y = 300;
+        const RIM_OPENING = 75;
+        const SHOT_CLOCK_TIME = 10; 
+
+        // --- AI FUNCTIONS ---
+        async function fetchAICommentary(prompt, targetId, type) {
+            const el = document.getElementById(targetId);
+            if (!el) return;
+            
+            if (!apiKey) {
+                const list = CANNED_COMM[type] || CANNED_COMM.start;
+                el.innerText = list[Math.floor(Math.random() * list.length)];
+                return;
+            }
+
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+                });
+                const data = await response.json();
+                const text = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+                if (text) el.innerText = text.replace(/\n/g, " ").replace(/['"]/g, "");
+                else throw new Error("No text");
+            } catch (e) { 
+                const list = CANNED_COMM[type] || CANNED_COMM.start;
+                el.innerText = list[Math.floor(Math.random() * list.length)];
+            }
+        }
+
+        function triggerGameCommentary(type, data) {
+            let prompt = "";
+            const pTeam = State.team.name;
+            const oTeam = State.opponent.name;
+            
+            if (type === "start") {
+                prompt = `Write a 1-sentence hype intro for NBA game: ${pTeam} vs ${oTeam}.`;
+            } else if (type === "score") {
+                prompt = `Write a 2-word exciting reaction to a basketball shot.`;
+            } else if (type === "win") {
+                prompt = `Write a 1-sentence post-game recap for ${pTeam} winning.`;
+            }
+            
+            fetchAICommentary(prompt, type === 'win' ? 'ai-summary' : 'ai-text', type);
+        }
+
+        // --- GAME STATE ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        let width, height, dpr, time = 0;
+        let scaleFactor = 1;
+
+        const State = {
+            screen: 'menu',
+            team: TEAMS[0],
+            opponent: TEAMS[1],
+            roundIdx: 0,
+            score: 0,
+            ballsLeft: 0,
+            maxBalls: 0,
+            balls: [],
+            particles: [],
+            netNodes: [],
+            defenders: [],
+            crowd: [], 
+            hoop: { x:0, y:0, dir:1, shakeX:0, shakeY:0, shattered: false, scale: 1.0 },
+            wind: 0,
+            dragStart: null,
+            dragCurr: null,
+            aimQuality: 'none',
+            cam: { x:0, y:0, zoom:1 },
+            combo: 0,
+            comboTimer: 0,
+            shotClock: SHOT_CLOCK_TIME,
+            player: { y: 0, vy: 0, state: 'idle', animTimer: 0 }
+        };
+
+        // --- INIT ---
+        function init() {
+            resize();
+            window.addEventListener('resize', resize);
+            renderTeamSelect();
+            initNet();
+            initCrowd(); 
+            requestAnimationFrame(loop);
+        }
+
+        function resize() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            dpr = window.devicePixelRatio || 1;
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            canvas.style.width = width + 'px';
+            canvas.style.height = height + 'px';
+            ctx.scale(dpr, dpr);
+            
+            // Dynamic Scaling Factor for Mobile
+            // 400 is roughly a mobile screen width reference
+            scaleFactor = Math.max(width, 400) / 400; 
+
+            // Responsive Hoop Position - Lowered for easier shots on mobile
+            State.hoop.x = width * 0.85; 
+            State.hoop.y = height * 0.38; 
+        }
+
+        function renderTeamSelect() {
+            const g = document.getElementById('team-grid');
+            g.innerHTML = '';
+            TEAMS.forEach(t => {
+                const el = document.createElement('div');
+                el.className = `team-card ${t.id === State.team.id ? 'selected' : ''}`;
+                el.innerHTML = `
+                    <div class="team-swatch" style="background:${t.c[0]}; border-color:${t.c[1]}">${t.abbr}</div>
+                    <div style="color:#fff; font-family:'Oswald'; font-size:14px; letter-spacing:1px;">${t.name}</div>
+                `;
+                el.onclick = () => {
+                    State.team = t;
+                    document.querySelectorAll('.team-card').forEach(c=>c.classList.remove('selected'));
+                    el.classList.add('selected');
+                };
+                g.appendChild(el);
+            });
+        }
+        
+        function initCrowd() {
+            State.crowd = [];
+            // Generate fans
+            for(let i=0; i<100; i++) {
+                State.crowd.push({
+                    x: Math.random() * width,
+                    y: 0, 
+                    row: Math.floor(Math.random() * 5),
+                    offset: Math.random() * Math.PI * 2,
+                    color: Math.random() > 0.7 ? '#fff' : (Math.random() > 0.5 ? '#444' : '#222'),
+                    jump: 0,
+                    cheer: false
+                });
+            }
+            State.particles = [];
+            for(let i=0; i<30; i++) {
+                State.particles.push(new Particle(
+                     Math.random() * width, Math.random() * height, 'rgba(255,255,255,0.1)', 'dust'
+                ));
+            }
+        }
+
+        // --- GAME LOOP ---
+        let lastTime = 0;
+        function loop(ts) {
+            const dt = Math.min((ts - lastTime) / 1000, 0.1);
+            lastTime = ts;
+            time += dt;
+            update(dt);
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        function update(dt) {
+            if (State.screen !== 'game') return;
+
+            if (State.player.state === 'jump') {
+                State.player.y += State.player.vy * dt;
+                // Reduced gravity for player jump to make it feel more 'hang time'
+                State.player.vy += (GRAVITY * 0.7) * dt; 
+                if (State.player.y >= 0) { State.player.y = 0; State.player.state = 'idle'; }
+            }
+
+            if (State.combo > 0) {
+                State.comboTimer -= dt;
+                if (State.comboTimer <= 0) { State.combo = 0; Game.updateComboUI(); }
+            }
+
+            if (State.shotClock > 0) {
+                const activeShot = State.balls.find(b => b.active);
+                if (!activeShot) {
+                     State.shotClock -= dt;
+                     const clkEl = document.getElementById('shot-clock');
+                     if(clkEl) {
+                         clkEl.innerText = Math.ceil(State.shotClock);
+                         if(State.shotClock <= 3) clkEl.classList.add('danger');
+                         else clkEl.classList.remove('danger');
+                     }
+                     if (State.shotClock <= 0) {
+                         Game.miss("TURNOVER");
+                         if (State.ballsLeft > 0) {
+                             State.ballsLeft--; 
+                             Game.renderRack();
+                         }
+                     }
+                }
+            }
+
+            const activeBalls = State.balls.filter(b => b.active && !b.scored && !b.isDead).length;
+            if (State.ballsLeft === 0 && activeBalls === 0) {
+                if(!document.getElementById('summary-screen').classList.contains('active') && State.balls.length === 0) {
+                    if (State.score >= ROUNDS[State.roundIdx].tgt) { } 
+                    else { Game.lose(); }
+                }
+            }
+
+            let tx = 0, ty = 0, tz = 1;
+            const activeBall = State.balls.find(b => b.active && !b.scored && !b.isDead);
+            if (activeBall) {
+                tx = (activeBall.x - width/2) * 0.4;
+                ty = (activeBall.y - height/2) * 0.4;
+                tz = 1.1;
+                ty += (activeBall.y - height/2) * 0.15; 
+            }
+            State.cam.x += (tx - State.cam.x) * 4 * dt;
+            State.cam.y += (ty - State.cam.y) * 4 * dt;
+            State.cam.zoom += (tz - State.cam.zoom) * 2 * dt;
+
+            const r = ROUNDS[State.roundIdx];
+            if (r && r.move > 0) {
+                State.hoop.x += Math.sin(time * r.move) * (2 * scaleFactor);
+            }
+
+            State.defenders.forEach(d => d.update(dt));
+            State.balls.forEach(b => b.update(dt));
+            State.particles.forEach(p => p.update(dt));
+            
+            State.balls = State.balls.filter(b => b.active);
+            State.particles = State.particles.filter(p => p.life > 0 || p.type === 'dust');
+
+            State.hoop.shakeX *= 0.9; State.hoop.shakeY *= 0.9;
+            
+            if (State.hoop.scale > 1.0) State.hoop.scale += (1.0 - State.hoop.scale) * 0.1;
+        }
+
+        function draw() {
+            ctx.save();
+            const bg = ctx.createLinearGradient(0, 0, 0, height);
+            bg.addColorStop(0, '#0b0d14'); bg.addColorStop(1, '#1c2029');
+            ctx.fillStyle = bg; ctx.fillRect(0,0,width,height);
+
+            ctx.translate(width/2, height/2);
+            ctx.scale(State.cam.zoom, State.cam.zoom);
+            ctx.translate(-width/2 - State.cam.x, -height/2 - State.cam.y);
+
+            drawCourt();
+            drawHoopBack();
+            State.defenders.forEach(d => d.draw());
+            drawPlayer();
+            State.balls.forEach(b => b.drawTrail());
+            State.balls.forEach(b => b.draw());
+            drawHoopFront();
+            drawGuide();
+            State.particles.forEach(p => p.draw());
+            ctx.restore();
+        }
+
+        // --- ENTITIES ---
+        class Defender {
+            constructor(spd) {
+                this.x = State.hoop.x - (120 * scaleFactor); 
+                this.y = height - (80 * scaleFactor); 
+                this.w = 50 * scaleFactor; this.h = 140 * scaleFactor;
+                this.spd = spd; this.jumpY = 0; this.vy = 0; this.state = 'idle';
+            }
+            react() {
+                const delay = Math.max(50, 200 - (this.spd * 50));
+                setTimeout(() => { if (this.state === 'idle') { this.state = 'jump'; this.vy = -700 * scaleFactor * this.spd; } }, delay);
+            }
+            update(dt) {
+                if (this.state === 'jump') {
+                    this.jumpY += this.vy * dt; this.vy += (GRAVITY * scaleFactor) * dt;
+                    if (this.jumpY >= 0) { this.jumpY = 0; this.state = 'idle'; }
+                }
+                this.x = (State.hoop.x - 120 * scaleFactor) + Math.sin(time * 2.5) * (60 * scaleFactor); 
+            }
+            draw() {
+                const y = this.y + this.jumpY;
+                ctx.save(); ctx.translate(this.x, y);
+                ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.beginPath(); ctx.ellipse(this.w/2, -this.jumpY, this.w/2, 5*scaleFactor, 0, 0, Math.PI*2); ctx.fill();
+                
+                ctx.fillStyle = '#111'; ctx.fillRect(this.w*0.1, -this.h*0.4, this.w*0.3, this.h*0.4); ctx.fillRect(this.w*0.6, -this.h*0.4, this.w*0.3, this.h*0.4);
+                ctx.fillStyle = State.opponent.c[0]; ctx.fillRect(0, -this.h*0.55, this.w, this.h*0.2);
+                ctx.fillStyle = '#fff'; ctx.fillRect(0, -this.h*0.85, this.w, this.h*0.35);
+                ctx.fillStyle = State.opponent.c[0]; ctx.fillRect(this.w*0.2, -this.h*0.85, this.w*0.6, this.h*0.05); 
+                ctx.fillStyle = '#5d4037'; ctx.beginPath(); ctx.arc(this.w/2, -this.h*0.92, this.w*0.3, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = '#5d4037'; ctx.fillRect(-this.w*0.2, -this.h*1.1, this.w*0.2, this.h*0.4); ctx.fillRect(this.w, -this.h*1.1, this.w*0.2, this.h*0.4);
+                ctx.restore();
+            }
+        }
+
+        class Ball {
+            constructor(x, y, vx, vy, isMoney) {
+                this.x = x; this.y = y; this.vx = vx; this.vy = vy;
+                this.r = 14 * scaleFactor; this.active = true; this.scored = false;
+                this.isDead = false; this.isMoney = isMoney;
+                this.rotation = 0; this.trail = [];
+                this.hasHitRim = false; this.hasHitBackboard = false;
+                this.scaleX = 1; this.scaleY = 1; 
+                this.prevX = x; this.prevY = y;
+            }
+            update(dt) {
+                this.prevX = this.x; this.prevY = this.y;
+
+                this.vy += (GRAVITY * scaleFactor) * dt; this.vx += State.wind * (30*scaleFactor) * dt;
+                this.x += this.vx * dt; this.y += this.vy * dt;
+                this.rotation += this.vx * dt * 0.02;
+                this.scaleX += (1 - this.scaleX) * 0.2; this.scaleY += (1 - this.scaleY) * 0.2;
+
+                if(this.active && !this.isDead) {
+                    this.trail.push({x:this.x, y:this.y, r:this.r, op:0.5});
+                    this.trail.forEach(t => t.op -= 0.025);
+                    this.trail = this.trail.filter(t => t.op > 0);
+                }
+
+                const floorY = height - (80 * scaleFactor) - this.r;
+                if (this.y > floorY) {
+                    this.y = floorY;
+                    if (Math.abs(this.vy) > 100) { this.scaleY = 0.7; this.scaleX = 1.3; }
+                    this.vy *= -0.6; this.vx *= 0.9;
+                    
+                    if(!this.scored && !this.isDead) {
+                        this.isDead = true;
+                        if (Math.abs(this.vx) > 10) {
+                            State.combo = 0;
+                            Game.updateComboUI();
+                            Game.showGrade("BRICK", "#ff3b3b");
+                        }
+                    }
+                    if (Math.abs(this.vy) < 20) this.active = false;
+                }
+                if (this.x > width) { this.x = width; this.vx *= -0.6; }
+                this.checkCollisions();
+            }
+            checkCollisions() {
+                if (this.scored) return;
+                const hx = State.hoop.x + State.hoop.shakeX;
+                const hy = State.hoop.y + State.hoop.shakeY;
+                const rimW = (width * 0.06); 
+                const rimRadius = 4 * scaleFactor;
+                
+                State.defenders.forEach(def => {
+                    const handsTop = def.y + def.jumpY - def.h - (20 * scaleFactor);
+                    if (this.x > def.x && this.x < def.x + def.w && 
+                        this.y > handsTop && this.y < handsTop + (60 * scaleFactor)) {
+                        this.vx *= -0.6; this.vy *= -0.6; this.x -= 20;
+                        Game.showGrade("REJECTED!", "#e74c3c");
+                        State.combo = 0; Game.updateComboUI();
+                    }
+                });
+
+                if (this.y > hy - (100*scaleFactor) && this.y < hy + (20*scaleFactor)) {
+                    if (this.x > hx - this.r && this.x < hx + (5*scaleFactor)) {
+                        this.hitBoard = true; this.vx *= -0.5; this.x = hx - this.r - 1; State.hoop.shakeX = -4;
+                    } 
+                    else if (this.x > hx + (5*scaleFactor) && this.x < hx + (15*scaleFactor)) {
+                        this.vx *= -0.5; this.x = hx + (16*scaleFactor); State.hoop.shakeX = 4;
+                    }
+                }
+
+                const fRim = {x: hx - rimW, y: hy};
+                const bRim = {x: hx, y: hy};
+                
+                if (this.vy > 0 && this.y >= hy && this.prevY < hy) {
+                    const t = (hy - this.prevY) / (this.y - this.prevY);
+                    const crossX = this.prevX + (this.x - this.prevX) * t;
+                    
+                    if (crossX > fRim.x + (5*scaleFactor) && crossX < bRim.x - (5*scaleFactor)) {
+                         this.scored = true;
+                         Game.score(this);
+                         return;
+                    }
+                }
+
+                [fRim, bRim].forEach(p => {
+                    const dx = this.x - p.x, dy = this.y - p.y;
+                    const d = Math.sqrt(dx*dx + dy*dy);
+                    if (d < this.r + rimRadius) {
+                        this.hasHitRim = true;
+                        const nx = dx/d, ny = dy/d;
+                        const v = Math.sqrt(this.vx*this.vx + this.vy*this.vy);
+                        this.vx = nx * v * 0.35; this.vy = ny * v * 0.35;
+                        this.x = p.x + nx * (this.r + rimRadius + 1); this.y = p.y + ny * (this.r + rimRadius + 1);
+                        State.hoop.shakeY = 4; this.scaleX = 0.8; this.scaleY = 1.2;
+                    }
+                });
+            }
+            draw() {
+                ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(this.rotation); ctx.scale(this.scaleX, this.scaleY);
+                const grad = ctx.createRadialGradient(-this.r*0.3, -this.r*0.3, 2, 0, 0, this.r);
+                if (this.isMoney) { grad.addColorStop(0, '#fff'); grad.addColorStop(0.5, '#e74c3c'); grad.addColorStop(1, '#3498db'); } 
+                else { grad.addColorStop(0, '#e67e22'); grad.addColorStop(1, '#d35400'); }
+                ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(0,0,this.r, 0, Math.PI*2); ctx.fill();
+                if (State.combo >= 2) { ctx.shadowBlur = 15; ctx.shadowColor = '#00ff00'; }
+                ctx.fillStyle = 'rgba(0,0,0,0.15)'; for(let i=0; i<8; i++) { ctx.beginPath(); ctx.arc((Math.random()-0.5)*this.r, (Math.random()-0.5)*this.r, 1.5, 0, Math.PI*2); ctx.fill(); }
+                ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0,-this.r); ctx.lineTo(0,this.r); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-this.r,0); ctx.lineTo(this.r,0); ctx.stroke();
+                ctx.restore();
+            }
+            drawTrail() {
+                if(this.trail.length < 1) return;
+                this.trail.forEach(t => {
+                    ctx.save(); ctx.translate(t.x, t.y); ctx.globalAlpha = t.op * 0.5;
+                    ctx.fillStyle = this.isMoney ? '#3498db' : (State.combo>=2 ? '#00ff00' : '#e67e22');
+                    ctx.beginPath(); ctx.arc(0, 0, this.r * 0.8, 0, Math.PI*2); ctx.fill(); ctx.restore();
+                });
+            }
+        }
+
+        class Particle {
+            constructor(x, y, c, type) {
+                this.x = x; this.y = y; this.c = c; this.type = type; 
+                const speed = type === 'shard' ? 500 : 300;
+                this.vx = (Math.random()-0.5)*speed * scaleFactor; 
+                this.vy = (Math.random()-0.5)*speed * scaleFactor;
+                this.life = 1.0;
+                this.size = (Math.random() * 4 + 2) * scaleFactor;
+                if(type==='shard') { this.vy = -Math.random() * 500 * scaleFactor; } 
+            }
+            update(dt) {
+                this.x += this.vx * dt; this.y += this.vy * dt; this.vy += (GRAVITY*0.2) * dt;
+                this.life -= 2.0 * dt; if(this.type === 'shard') this.rotation += 10*dt;
+            }
+            draw() {
+                ctx.globalAlpha = Math.max(0, this.life);
+                if(this.type === 'shard') { ctx.fillStyle = 'rgba(200,230,255,0.8)'; ctx.fillRect(this.x, this.y, this.size, this.size); } 
+                else if (this.type === 'dust') { ctx.fillStyle = this.c; ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI*2); ctx.fill(); } 
+                else { ctx.fillStyle = this.c; ctx.fillRect(this.x, this.y, this.size, this.size); }
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        // --- DRAWING HELPERS ---
+        function drawCourt() {
+            const fy = height - (80 * scaleFactor);
+            const grad = ctx.createLinearGradient(0,fy,0,height); 
+            grad.addColorStop(0,'#c29b6b'); grad.addColorStop(1,'#8a6e4b');
+            ctx.fillStyle = grad; ctx.fillRect(0,fy,width,height - fy);
+            ctx.fillStyle = 'rgba(0,0,0,0.08)'; for(let i=0; i<width; i+= (30 * scaleFactor)) { if(i%(60*scaleFactor) < (30*scaleFactor)) ctx.fillRect(i, fy, 2, height-fy); }
+            ctx.beginPath(); ctx.ellipse(width, fy, 200*scaleFactor, 100*scaleFactor, 0, Math.PI/2, Math.PI); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
+            ctx.fillStyle = State.team.c[0]; ctx.beginPath(); ctx.moveTo(width, fy); ctx.lineTo(width-(250*scaleFactor), fy); ctx.lineTo(width-(250*scaleFactor), height); ctx.lineTo(width, height); ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(width/2 - 50, fy, 100, 100); 
+            ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0,fy+3); ctx.lineTo(width,fy+3); ctx.stroke();
+            const bg = ctx.createLinearGradient(0,0,0,fy); bg.addColorStop(0,'#0b0d14'); bg.addColorStop(1,'#1c2029');
+            ctx.fillStyle = bg; ctx.fillRect(0,0,width,fy);
+            State.crowd.forEach(c => {
+                let y = fy - (60*scaleFactor) - (c.row * 15 * scaleFactor) - c.jump;
+                if (c.jump > 0) c.jump -= 1; else if (State.combo > 1 && Math.random() > 0.95) c.jump = 10;
+                const size = (8 - c.row) * scaleFactor;
+                ctx.fillStyle = c.color; ctx.beginPath(); ctx.arc(c.x, y, size, 0, Math.PI*2); ctx.fill(); 
+                ctx.fillRect(c.x - size, y + size, size*2, size*3); 
+            });
+            ctx.save(); ctx.globalCompositeOperation = 'overlay';
+            const spot = ctx.createRadialGradient(width*0.8, 0, 0, width*0.8, fy, width);
+            spot.addColorStop(0, 'rgba(255,255,255,0.1)'); spot.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = spot; ctx.beginPath(); ctx.moveTo(width*0.8, -100); ctx.lineTo(width*0.2, fy); ctx.lineTo(width, fy); ctx.fill();
+            ctx.restore();
+        }
+
+        function drawHoopBack() {
+            const hx = State.hoop.x + State.hoop.shakeX; const hy = State.hoop.y + State.hoop.shakeY;
+            const boardW = 10 * scaleFactor; const boardH = 120 * scaleFactor;
+            ctx.fillStyle = '#333'; ctx.fillRect(hx+boardW,hy,15*scaleFactor,height-hy);
+            if (State.hoop.shattered) { ctx.fillStyle = 'rgba(200,200,255,0.1)'; ctx.strokeStyle = 'rgba(255,255,255,0.3)'; } 
+            else { ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.strokeStyle='#fff'; }
+            ctx.lineWidth=2; ctx.fillRect(hx, hy - boardH + 20*scaleFactor, boardW, boardH); ctx.strokeRect(hx, hy - boardH + 20*scaleFactor, boardW, boardH);
+            if (State.hoop.shattered) { ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx+boardW, hy-(50*scaleFactor)); ctx.stroke(); }
+            ctx.fillStyle = State.team.c[0]; ctx.fillRect(hx+1, hy-(30*scaleFactor), boardW-2, 30*scaleFactor); 
+            ctx.strokeStyle = '#d35400'; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(hx,hy); ctx.lineTo(hx-(10*scaleFactor),hy); ctx.stroke();
+        }
+
+        function drawHoopFront() {
+            const hx = State.hoop.x + State.hoop.shakeX; const hy = State.hoop.y + State.hoop.shakeY;
+            const rw = (width * 0.06); 
+            ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth=1; ctx.beginPath();
+            State.netNodes.forEach((n,i) => {
+                const r = Math.floor(i/5), c = i%5;
+                const tx = (hx-rw + (rw-rw*0.5)/2) + c*(rw*0.5/4); const ty = hy + r*(12*scaleFactor);
+                n.x += (tx - n.x)*0.12; n.y += (ty - n.y)*0.12;
+                State.balls.forEach(b => {
+                    const d = Math.hypot(b.x-n.x, b.y-n.y);
+                    if(d < (20*scaleFactor)) { const f = (20*scaleFactor-d)/(20*scaleFactor); n.x -= (b.x-n.x)*f*0.6; n.y -= (b.y-n.y)*f*0.6; }
+                });
+            });
+            for(let r=0;r<4;r++) for(let c=0;c<5;c++) {
+                const i = r*5+c, n = State.netNodes[i];
+                if(c<4) { ctx.moveTo(n.x,n.y); ctx.lineTo(State.netNodes[i+1].x, State.netNodes[i+1].y); }
+                if(r<3) { ctx.moveTo(n.x,n.y); ctx.lineTo(State.netNodes[i+5].x, State.netNodes[i+5].y); }
+            }
+            ctx.stroke();
+            ctx.strokeStyle = '#d35400'; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(hx-(10*scaleFactor),hy); ctx.lineTo(hx-rw,hy); ctx.stroke();
+        }
+
+        function drawPlayer() {
+            const px = width * 0.15; const py = height - (80 * scaleFactor);
+            const c1 = State.team.c[0]; const c2 = State.team.c[1]; const c3 = State.team.c[2] || '#fff';
+            const yOffset = State.player.y;
+            ctx.save(); ctx.translate(px, py + yOffset);
+            ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.beginPath(); 
+            const shadowS = Math.max(0.5, 1 + yOffset/200);
+            ctx.ellipse(0, -yOffset, (30*scaleFactor) * shadowS, (8*scaleFactor) * shadowS, 0, 0, Math.PI*2); ctx.fill();
+            let crouch = 0;
+            if(State.dragStart) {
+                const dist = Math.min(Math.hypot(State.dragStart.x - State.dragCurr.x, State.dragStart.y - State.dragCurr.y), 200);
+                crouch = dist * 0.1;
+            }
+            ctx.translate(0, crouch);
+            const headY = -125 * scaleFactor;
+            const armGrad = ctx.createLinearGradient(0,-110,0,-80); armGrad.addColorStop(0, '#8d5524'); armGrad.addColorStop(1, '#6d3e18');
+            const s = scaleFactor; 
+
+            // Scaled Drawing
+            ctx.fillStyle = '#111'; 
+            if(crouch > 5) {
+                ctx.beginPath(); ctx.moveTo(-8*s,-40*s); ctx.lineTo(-15*s,-20*s); ctx.lineTo(-5*s,0); ctx.lineTo(2*s,-20*s); ctx.fill(); 
+                ctx.beginPath(); ctx.moveTo(8*s,-40*s); ctx.lineTo(15*s,-20*s); ctx.lineTo(12*s,0); ctx.lineTo(5*s,-20*s); ctx.fill();
+            } else { ctx.fillRect(-10*s,-40*s,10*s,40*s); ctx.fillRect(2*s,-40*s,10*s,40*s); }
+            ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.rect(-18*s, -5*s, 18*s, 12*s); ctx.fill(); ctx.beginPath(); ctx.rect(8*s, -5*s, 18*s, 12*s); ctx.fill();
+            ctx.fillStyle = c1; ctx.fillRect(-10*s, -5*s, 5*s, 8*s); ctx.fillRect(15*s, -5*s, 5*s, 8*s);
+            ctx.fillStyle = c1; ctx.fillRect(-18*s, -60*s, 36*s, 25*s); ctx.fillStyle = c2; ctx.fillRect(15*s, -60*s, 3*s, 25*s); ctx.fillRect(-18*s, -60*s, 3*s, 25*s); 
+            ctx.fillStyle = c1; ctx.beginPath(); ctx.moveTo(-14*s, -60*s); ctx.lineTo(14*s, -60*s); ctx.lineTo(18*s, -110*s); ctx.lineTo(-18*s, -110*s); ctx.fill();
+            ctx.strokeStyle = c2; ctx.lineWidth=2; ctx.stroke();
+            ctx.fillStyle = c3; ctx.font = `bold ${24*s}px Oswald`; ctx.textAlign = 'center'; ctx.fillText("23", 0, -75*s);
+            ctx.fillStyle = armGrad; ctx.beginPath(); ctx.arc(0, headY, 13*s, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = '#1a1a1a'; ctx.beginPath(); ctx.moveTo(-10*s, headY-5*s); ctx.lineTo(10*s, headY-5*s); ctx.lineTo(10*s, headY-15*s); ctx.lineTo(-12*s, headY-13*s); ctx.fill();
+            ctx.beginPath(); ctx.arc(0, headY, 13*s, 0, Math.PI); ctx.fill();
+            ctx.fillStyle = armGrad; ctx.beginPath(); ctx.moveTo(10*s, headY); ctx.lineTo(16*s, headY+2*s); ctx.lineTo(12*s, headY+5*s); ctx.fill(); 
+            if (State.dragStart) {
+                const dx = State.dragStart.x - State.dragCurr.x, dy = State.dragStart.y - State.dragCurr.y;
+                const a = Math.atan2(dy, dx);
+                ctx.strokeStyle = armGrad; ctx.lineWidth=9*s; ctx.lineCap='round';
+                ctx.beginPath(); ctx.moveTo(0,-110*s); ctx.lineTo(10*s, -90*s); ctx.stroke();
+                const hx = Math.cos(a)*20*s, hy = Math.sin(a)*20*s;
+                ctx.strokeStyle = '#fff'; ctx.lineWidth=9*s; ctx.lineCap='round';
+                ctx.beginPath(); ctx.moveTo(0,-110*s); ctx.lineTo(Math.cos(a-0.5)*20*s, Math.sin(a-0.5)*20*s - 110*s); ctx.stroke();
+                ctx.fillStyle = armGrad; ctx.beginPath(); ctx.arc(hx,hy,5*s,0,Math.PI*2); ctx.fill();
+                ctx.fillStyle = '#e67e22'; ctx.beginPath(); ctx.arc(hx,hy,16*s,0,Math.PI*2); ctx.fill();
+            } else { 
+                ctx.strokeStyle = armGrad; ctx.lineWidth=9*s; ctx.lineCap='round'; 
+                if (State.player.state === 'jump') { ctx.beginPath(); ctx.moveTo(0,-110*s); ctx.lineTo(15*s, -140*s); ctx.stroke(); } 
+                else { ctx.beginPath(); ctx.moveTo(0,-110*s); ctx.lineTo(10*s,-80*s); ctx.lineTo(20*s,-50*s); ctx.stroke(); }
+            }
+            ctx.restore();
+        }
+
+        function drawGuide() {
+            if (!State.dragStart) return;
+            const sim = simulateShot();
+            ctx.beginPath();
+            ctx.strokeStyle = State.aimQuality === 'perfect' ? '#c5a059' : (State.aimQuality === 'good' ? '#fff' : 'rgba(255,255,255,0.2)');
+            ctx.lineWidth = State.aimQuality === 'perfect' ? 4 : 2;
+            ctx.setLineDash([6, 6]);
+            let limit = sim.path.length;
+            State.defenders.forEach(d => { if(Math.abs(d.x - (width*0.4)) < 100) limit = Math.min(limit, 20); }); 
+            for(let i=0; i<limit; i++) { const p = sim.path[i]; if(i===0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); }
+            ctx.stroke(); ctx.setLineDash([]);
+        }
+
+        // --- LOGIC ---
+        const Game = {
+            start: () => {
+                document.getElementById('menu-screen').classList.add('hidden');
+                document.getElementById('hud').classList.remove('hidden');
+                State.screen = 'game';
+                State.roundIdx = 0;
+                Game.loadRound();
+            },
+            resetSeason: () => { location.reload(); },
+            loadRound: () => {
+                const r = ROUNDS[State.roundIdx];
+                State.wind = r.wind || 0;
+                State.balls = [];
+                State.defenders = [];
+                State.score = 0;
+                State.ballsLeft = r.balls;
+                State.maxBalls = r.balls;
+                State.shotCount = 0;
+                State.combo = 0;
+                State.hoop.shattered = false;
+                State.player.y = 0; 
+                
+                let opps = TEAMS.filter(t => t.id !== State.team.id);
+                State.opponent = opps[Math.floor(Math.random() * opps.length)];
+
+                if(r.def) { State.defenders.push(new Defender(r.defSpd)); }
+
+                const els = {
+                    'round-name': r.name,
+                    'hud-p-team': State.team.abbr,
+                    'hud-target': r.tgt,
+                    'hud-o-team': State.opponent.abbr,
+                    'hud-o-score': Math.floor(r.tgt * 0.8),
+                    'hud-p-score': "00",
+                    'hud-shots': State.ballsLeft
+                };
+                for(let id in els) {
+                    const el = document.getElementById(id);
+                    if(el) el.innerText = els[id];
+                }
+                
+                triggerGameCommentary("start", r.name);
+                Game.renderRack();
+                Game.updateComboUI();
+            },
+            score: (ball) => {
+                let points = 2;
+                let msg = "2 PTS";
+                let col = "#fff";
+
+                if (!ball.hasHitRim && !ball.hasHitBackboard) { points = 3; msg = "3PT SWISH!"; col = "#00ff00"; }
+                if (ball.isMoney) { points *= 2; msg = points + " PTS! (MONEY)"; col = "#c5a059"; }
+
+                State.combo++;
+                State.comboTimer = State.maxComboTimer;
+                Game.updateComboUI();
+                if(State.combo >= 3) points += 1;
+
+                State.score += points;
+                const elScore = document.getElementById('hud-p-score');
+                if(elScore) elScore.innerText = State.score < 10 ? "0"+State.score : State.score;
+                Game.showGrade(msg, col);
+                
+                State.hoop.scale = 1.1; 
+                State.shotClock = SHOT_CLOCK_TIME; 
+
+                for(let i=0; i<40; i++) { State.particles.push(new Particle(ball.x, ball.y, State.team.c[1])); }
+                
+                if (Math.random() > 0.7) triggerGameCommentary("score", msg.toLowerCase());
+
+                if (State.score >= ROUNDS[State.roundIdx].tgt) {
+                    triggerGameCommentary("win", "");
+                    setTimeout(() => {
+                        document.getElementById('summary-screen').classList.remove('hidden');
+                        document.getElementById('summary-title').innerText = "VICTORY";
+                        document.getElementById('summary-title').style.color = "#c5a059";
+                        document.getElementById('summary-msg').innerText = "ADVANCE TO NEXT ROUND";
+                        document.getElementById('summary-btn').innerText = "NEXT ROUND";
+                        document.getElementById('summary-btn').onclick = Game.nextRound;
+                    }, 1500);
+                }
+            },
+            miss: (msg) => {
+                 State.combo = 0;
+                 Game.updateComboUI();
+                 Game.showGrade(msg || "MISS", "#ff3b3b");
+                 State.shotClock = SHOT_CLOCK_TIME; 
+            },
+            lose: () => {
+                setTimeout(() => {
+                    document.getElementById('summary-screen').classList.remove('hidden');
+                    document.getElementById('summary-title').innerText = "ELIMINATED";
+                    document.getElementById('summary-title').style.color = "#e74c3c";
+                    document.getElementById('summary-msg').innerText = "TRY AGAIN";
+                    document.getElementById('summary-btn').innerText = "RESTART";
+                    document.getElementById('summary-btn').onclick = () => Game.loadRound();
+                }, 1000);
+            },
+            nextRound: () => {
+                State.roundIdx++;
+                if (State.roundIdx >= ROUNDS.length) {
+                    alert("NBA CHAMPION!");
+                    Game.resetSeason();
+                    return;
+                }
+                document.getElementById('summary-screen').classList.add('hidden');
+                Game.loadRound();
+            },
+            renderRack: () => {
+                const rack = document.getElementById('ball-rack');
+                if(!rack) return;
+                rack.innerHTML = '';
+                for(let i=0; i<State.ballsLeft; i++) {
+                    const d = document.createElement('div');
+                    const shotNum = State.maxBalls - State.ballsLeft + i + 1;
+                    const isMoney = shotNum % 5 === 0;
+                    d.className = `rack-ball ${isMoney ? 'money' : ''}`;
+                    if (i === 0) d.classList.add('active');
+                    rack.appendChild(d);
+                }
+                const elShots = document.getElementById('hud-shots');
+                if(elShots) elShots.innerText = State.ballsLeft;
+            },
+            showGrade: (txt, col) => {
+                const el = document.getElementById('shot-grade');
+                if(!el) return;
+                el.innerText = txt; el.style.color = col;
+                el.classList.add('pop');
+                setTimeout(() => el.classList.remove('pop'), 1200);
+            },
+            updateComboUI: () => {
+                const el = document.getElementById('combo-badge');
+                if(!el) return;
+                if(State.combo >= 2) {
+                    el.innerText = "HEATING UP! x" + State.combo;
+                    el.classList.add('show');
+                } else {
+                    el.classList.remove('show');
+                }
+            }
+        };
+
+        // --- INPUT ---
+        function handleStart(x,y) {
+            if(State.screen!=='game' || State.ballsLeft <= 0) return;
+            if(x > width * 0.6) return;
+            State.dragStart={x,y}; State.dragCurr={x,y};
+        }
+        function handleMove(x,y) {
+            if(!State.dragStart) return;
+            State.dragCurr={x,y};
+            const sim = simulateShot();
+            const p = sim.path[sim.path.length-1];
+            const center = State.hoop.x - RIM_OPENING/2;
+            const err = Math.abs(p.x - center);
+            if(err < 5) State.aimQuality = 'perfect';
+            else if(err < 25) State.aimQuality = 'good';
+            else State.aimQuality = 'bad';
+        }
+        function handleEnd() {
+            if(!State.dragStart) return;
+            const dx = State.dragStart.x - State.dragCurr.x;
+            const dy = State.dragStart.y - State.dragCurr.y;
+            if(Math.hypot(dx,dy) > 30) {
+                // Stronger Mobile Multiplier
+                const screenPower = (width / 600) * DRAG_POWER * 1.1; 
+                const cap = Math.min(Math.hypot(dx,dy), 280);
+                const scale = cap / Math.hypot(dx,dy);
+                const vx = dx * scale * screenPower;
+                const vy = dy * scale * screenPower;
+                
+                State.shotCount++;
+                const isMoney = State.shotCount % 5 === 0;
+                State.player.state = 'jump'; State.player.vy = -600;
+                State.defenders.forEach(d => d.react());
+                State.balls.push(new Ball(width * 0.15, height - (80*scaleFactor) - (110*scaleFactor), vx, vy, isMoney));
+                State.ballsLeft--;
+                Game.renderRack();
+                const r = ROUNDS[State.roundIdx];
+                if (r && r.shiftWind && State.shotCount % 5 === 0) { State.wind = (Math.random()-0.5) * 4; Game.showGrade("WIND SHIFT!", "#fff"); }
+            }
+            State.dragStart=null; State.aimQuality='none';
+        }
+
+        ['mousedown','touchstart'].forEach(e=>window.addEventListener(e, ev=>handleStart(ev.touches?ev.touches[0].clientX:ev.clientX, ev.touches?ev.touches[0].clientY:ev.clientY)));
+        ['mousemove','touchmove'].forEach(e=>window.addEventListener(e, ev=>{ev.preventDefault();handleMove(ev.touches?ev.touches[0].clientX:ev.clientX, ev.touches?ev.touches[0].clientY:ev.clientY)},{passive:false}));
+        ['mouseup','touchend'].forEach(e=>window.addEventListener(e, handleEnd));
+
+        function simulateShot() {
+            if(!State.dragStart) return {path:[]};
+            const dx=State.dragStart.x-State.dragCurr.x, dy=State.dragStart.y-State.dragCurr.y;
+            const screenPower = (width / 600) * DRAG_POWER * 1.1; 
+            const cap = Math.min(Math.hypot(dx,dy), 280);
+            const scale = cap / Math.hypot(dx,dy);
+            let x=width * 0.15, y=height- (80*scaleFactor) - (110*scaleFactor), vx=dx*scale*screenPower, vy=dy*scale*screenPower;
+            const path=[];
+            for(let i=0;i<180;i++) {
+                x+=vx*0.016; y+=vy*0.016; vy+=(GRAVITY*scaleFactor)*0.016; vx+=State.wind*40*0.016;
+                if(i%4===0) path.push({x,y});
+                if(y>height) break;
+            }
+            return {path};
+        }
+
+        function initNet() { State.netNodes=[]; for(let i=0; i<20; i++) State.netNodes.push({x:0,y:0}); }
+
+        init();
+    </script>
+</body>
+</html>
